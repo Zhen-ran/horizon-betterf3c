@@ -102,22 +102,33 @@ jobs:
         shell: bash
         run: cargo install --locked --git https://github.com/horizon-rust/horizon --rev "${{ steps.resolve.outputs.ref }}" cargo-horizon-mod
 
-      # Always sync first: on a fresh checkout the pinned SDK under .horizon/ does not
-      # exist yet, and cargo test/clippy need it for the path dependency. When the pin
-      # moved, this also updates the manifest and re-records the mixin internals.
-      - name: Sync pin and fetch SDK
+      # `cargo horizon-mod update` is not used here: at this pin it dies on the missing
+      # game-code fingerprint for the mixin targets (and internals sync has its own tool
+      # bug). A moved pin is rewritten in the manifest directly, and the internals are
+      # re-recorded with `internals add`, which reads the new pin's build data.
+      - name: Move pin if needed
+        if: steps.resolve.outputs.move == 'true'
         shell: bash
         env:
           REF: ${{ steps.resolve.outputs.ref }}
-          MOVE: ${{ steps.resolve.outputs.move }}
         run: |
           set -euo pipefail
-          cargo horizon-mod update --horizon "$REF"
-          if [ "$MOVE" = "true" ]; then
-            cargo horizon-mod internals add \
-              "horizon_client::game::debug_keys::Game<'_>::run_debug_action" \
-              "horizon_client::game::debug_keys::Game<'_>::tick_debug_keys"
-          fi
+          sed -i -E "s/horizon = \"[0-9a-f]{40}\"/horizon = \"$REF\"/" horizon-mod.toml
+          cargo horizon-mod internals add \
+            "horizon_client::game::debug_keys::Game<'_>::run_debug_action" \
+            "horizon_client::game::debug_keys::Game<'_>::tick_debug_keys"
+
+      # Pack first: the build command fetches the pinned SDK into .horizon/ on a fresh
+      # checkout, which cargo test/clippy below need for the path dependency. Direct
+      # build packs the source .hmod, then exits nonzero here: compiling mixin mods
+      # and the windows-msvc SDK assets are launcher-only at this pin.
+      - name: Pack source package
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo horizon-mod build || true
+          test -f target/horizon-mod/betterf3c.hmod
+          cargo horizon-mod check target/horizon-mod/betterf3c.hmod
 
       - name: Test
         shell: bash
@@ -126,16 +137,6 @@ jobs:
       - name: Clippy (warnings denied)
         shell: bash
         run: cargo clippy --all-targets -- -D warnings
-
-      - name: Pack source package
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Direct build packs the source .hmod, then exits nonzero here: compiling
-          # mixin mods and the windows-msvc SDK assets are launcher-only at this pin.
-          cargo horizon-mod build || true
-          test -f target/horizon-mod/betterf3c.hmod
-          cargo horizon-mod check target/horizon-mod/betterf3c.hmod
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
