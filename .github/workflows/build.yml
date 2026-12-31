@@ -1,0 +1,144 @@
+name: Build
+
+# Manual trigger, plus a daily check for a new reviewed Horizon pin.
+# A native mod here is a SOURCE .hmod: the launcher builds it locally against the
+# exact pinned SDK, so CI verifies the package on each OS and publishes the source
+# .hmod to Releases. It does not produce per-OS DLLs (direct builds cannot compile
+# mixin mods; see REGISTRATION.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      horizon_ref:
+        description: "Horizon build to build against (blank = new reviewed pin if publish, else the manifest pin)"
+        required: false
+        type: string
+        default: ""
+      publish:
+        description: "Create a GitHub release with the .hmod attached"
+        required: true
+        type: boolean
+        default: false
+  schedule:
+    # Daily 06:17 UTC: look for a new reviewed Horizon pin; rebuild + release if moved.
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: write
+
+jobs:
+  check-pin:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    outputs:
+      moved: ${{ steps.pin.outputs.moved }}
+      rev: ${{ steps.pin.outputs.rev }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pin
+        shell: bash
+        run: |
+          reviewed="$(curl -fsSL https://raw.githubusercontent.com/horizon-rust/horizon-mods/main/.github/horizon-rev | tr -d '[:space:]')"
+          current="$(grep -oE 'horizon = "[0-9a-f]{40}"' horizon-mod.toml | grep -oE '[0-9a-f]{40}')"
+          echo "reviewed=$reviewed current=$current"
+          echo "rev=$reviewed" >> "$GITHUB_OUTPUT"
+          if [ "$reviewed" != "$current" ]; then echo "moved=true" >> "$GITHUB_OUTPUT"; else echo "moved=false" >> "$GITHUB_OUTPUT"; fi
+
+  build:
+    needs: check-pin
+    if: github.event_name == 'workflow_dispatch' || needs.check-pin.outputs.moved == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve Horizon pin
+        id: resolve
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref="${{ inputs.horizon_ref }}"
+          if [ -z "$ref" ]; then
+            if [ "${{ needs.check-pin.outputs.rev }}" != "" ]; then
+              ref="${{ needs.check-pin.outputs.rev }}"
+            else
+              ref="$(grep -oE 'horizon = "[0-9a-f]{40}"' horizon-mod.toml | grep -oE '[0-9a-f]{40}')"
+            fi
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          current="$(grep -oE 'horizon = "[0-9a-f]{40}"' horizon-mod.toml | grep -oE '[0-9a-f]{40}')"
+          if [ "$ref" != "$current" ]; then echo "move=true" >> "$GITHUB_OUTPUT"; else echo "move=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-horizon-mod at the pin
+        shell: bash
+        run: cargo install --locked --git https://github.com/horizon-rust/horizon --rev "${{ steps.resolve.outputs.ref }}" cargo-horizon-mod
+
+      - name: Move pin if needed
+        if: steps.resolve.outputs.move == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo horizon-mod update --horizon "${{ steps.resolve.outputs.ref }}"
+          cargo horizon-mod internals add \
+            "horizon_client::game::debug_keys::Game<'_>::run_debug_action" \
+            "horizon_client::game::debug_keys::Game<'_>::tick_debug_keys"
+
+      - name: Test
+        shell: bash
+        run: cargo test
+
+      - name: Clippy (warnings denied)
+        shell: bash
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Pack source package
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Direct build packs the source .hmod, then exits nonzero here: compiling
+          # mixin mods and the windows-msvc SDK assets are launcher-only at this pin.
+          cargo horizon-mod build || true
+          test -f target/horizon-mod/betterf3c.hmod
+          cargo horizon-mod check target/horizon-mod/betterf3c.hmod
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: betterf3c-${{ matrix.os }}
+          path: target/horizon-mod/betterf3c.hmod
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'schedule' || inputs.publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download packed mod
+        uses: actions/download-artifact@v4
+        with:
+          name: betterf3c-ubuntu-latest
+          path: dist
+      - name: Create release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rev="$(grep -oE 'horizon = "[0-9a-f]{40}"' horizon-mod.toml | grep -oE '[0-9a-f]{40}')"
+          tag="horizon-${rev:0:7}-nightly"
+          sha="$(sha256sum dist/betterf3c.hmod | cut -d' ' -f1)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "release $tag already exists; uploading rebuilt asset"
+            gh release upload "$tag" dist/betterf3c.hmod --clobber
+          else
+            gh release create "$tag" dist/betterf3c.hmod \
+              --title "Better F3 C for Horizon $tag" \
+              --notes "Source .hmod built by CI against Horizon $rev (Minecraft 26.4.1). SHA-256: $sha. Install via the launcher's native build (see REGISTRATION.md). Tested: cargo test, clippy, cargo horizon-mod check on this package."
+          fi

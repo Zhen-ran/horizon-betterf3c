@@ -3,6 +3,14 @@
 Status: local git repo only. Nothing below has been pushed, released or pull-requested.
 Submitting waits until zhenran has confirmed the mod in game with his own eyes.
 
+Note on `horizon-registry.toml`: the registry reads page fields from that file at the
+repository root in the newest release tag, but the packager at this pin rejects it
+anywhere in the package tree ("unexpected package path"), so it is not kept in the
+tree during development. Recreate it at the root for the release tag itself (after
+the `.hmod` asset is built) from the draft entry below — name, summary, description,
+authors and license only — or drop it: the entry below is complete on its own and
+takes precedence anyway.
+
 How Horizon mod registration works (horizon-mods README + MOD-POLICY, checked 2026-12-31):
 
 1. The mod's source lives in a public GitHub repository, and the built `.hmod` is
@@ -25,7 +33,7 @@ when this draft was written — the same pin this mod is built for. Re-check it 
 time; the mod is exact-build-only because of its two mixins and must be rebuilt per pin.
 
 The draft entry below uses the `.hmod` built from this tree at draft time
-(`betterf3c.hmod`, 20200 bytes). Rebuild and re-hash before submitting if the source
+(`betterf3c.hmod`, 20178 bytes). Rebuild and re-hash before submitting if the source
 changes after this draft; the entry's `file`, `sha256` and `published` date must match
 the release asset exactly.
 
@@ -35,7 +43,7 @@ kind = "native-mod"
 name = "Better F3 C"
 summary = "Replaces the F3+C debug copy with a configurable coordinate string (Basic, Advanced, /tp or Ultimate), following your keybinds."
 description = """
-A port of [Better F3 C](https://modrinth.com/mod/better-f3-c) by thegrateminecra ([source](https://github.com/thegrateminecra-source-codes/better-f3-c), MIT) to Horizon, written in Rust. The original authors did not make this port and do not support it; report problems in this repository.
+The original author's port of [Better F3 C](https://modrinth.com/mod/better-f3-c) by thegrateminecra ([source](https://github.com/thegrateminecra-source-codes/better-f3-c), MIT) to Horizon, written in Rust. Report problems in this repository.
 
 Vanilla F3+C copies your location as a long `/execute in ... run tp @s ...` command. This mod lets you pick the format instead: Basic (`123 64 456`), Advanced (`123 64 456 -90.00 0.00`), TP command (`/tp @s 123 64 456`), or Ultimate (the full `/execute in ... run tp @s ...` form at two decimals).
 
@@ -45,7 +53,7 @@ Exact build only: native mixins pin this release to Horizon Nightly 2026-12-30 (
 
 Differences from the Java mod are listed in the repository README.
 """
-authors = ["Zhen-ran"]
+authors = ["thegrateminecra"]
 owners = ["Zhen-ran"]
 owner_ids = [173605242]
 license = "MIT"
@@ -59,7 +67,7 @@ version = "26.3.0"
 published = "2026-12-31"
 game = "26.4.1"
 file = "betterf3c.hmod"
-sha256 = "3de160cb0582f3050b8510b9eafc284469ad59c9d02758abd3490843681f0cd2"
+sha256 = "213783d24729ed4089c45502b05d7a9a0c564f9f3873e3906c49078952d96755"
 changelog = "First Horizon port: configurable F3+C copy formats following the live debug keybinds, with the vanilla [Debug] chat line and hold-crash suppressed by two small native mixins. Exact build: Nightly 2026-12-30 (66610a2), Minecraft 26.4.1."
 ```
 

@@ -11,5 +11,5 @@ copied: the first version was written clean-room, and later fixes were written i
 in Rust after decompiling the jar at the port author's request solely to learn which methods
 and behaviours it uses.
 
-The original authors did not make this port and do not support it. Report its problems at
-this port's repository.
+This port is made by the original mod's author. Report its problems at this port's
+repository.

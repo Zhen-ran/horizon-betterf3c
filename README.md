@@ -4,12 +4,11 @@ A small client mod for Horizon. Vanilla F3+C copies your location as a long
 `/execute in ... run tp @s ...` command. Better F3 C lets you pick a shorter format
 instead — or keep vanilla's — and copies that.
 
-This is a port of [Better F3 C](https://modrinth.com/mod/better-f3-c) 26.3 by
-thegrateminecra, MIT licensed. The first version was written clean-room from the mod's
-public page; later fixes (keybind-aware triggering, rounding, the overlay message) were
-made after decompiling the original jar to learn which methods it uses, with all Rust
-written independently for Horizon. The original authors did not make this port and do
-not support it.
+This is the Horizon port of [Better F3 C](https://modrinth.com/mod/better-f3-c) 26.3,
+by thegrateminecra — the original mod's author — MIT licensed. The first version was
+written clean-room from the mod's public page; later fixes (keybind-aware triggering,
+rounding, the overlay message) were made after decompiling the original jar to learn
+which methods it uses, with all Rust written independently for Horizon.
 
 ## Modes
 
