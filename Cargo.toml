@@ -1,0 +1,11 @@
+[package]
+name = "mod-betterf3c"
+version = "26.3.0"
+edition = "2024"
+description = "Better F3 C ported to Horizon: F3+C copies a configurable coordinate string."
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .horizon/sdk/ by any `cargo horizon-mod` command (the
+# launcher builds against its own copy of the same build). Any other registry dependency must be
+# pinned with `horizon-launcher native-lock .` before building.
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }

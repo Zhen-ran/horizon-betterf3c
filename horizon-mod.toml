@@ -1,0 +1,45 @@
+id = "betterf3c"
+name = "Better F3 C"
+version = "26.3.0"
+description = "Replaces the vanilla F3+C copy with a configurable coordinate string: Basic, Advanced, a /tp command, or the full /execute form."
+authors = ["Zhen-ran"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+homepage = "https://modrinth.com/mod/better-f3-c"
+
+ported_from = { id = "betterf3c", version = "26.3", license = "MIT", url = "https://modrinth.com/mod/better-f3-c" }
+internals = [{ path = "horizon_client::game::debug_keys::Game<'_>::run_debug_action", hash = "ab61ffe8e1ddedf9", kind = "method" }, { path = "horizon_client::game::debug_keys::Game<'_>::tick_debug_keys", hash = "b4daf4d157f578eb", kind = "method" }]
+
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+# Native (not wasm) because the clipboard host methods are cfg(not(wasm32)) in the pinned SDK.
+[native]
+game = "26.4.1"
+horizon = "66610a21ef0f07dd79a9c333f58d96a10c3b4186"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
+
+# Suppress vanilla's own debug-copy actions (chat line + clipboard) when this mod will
+# make the copy itself from its input_key hook; the helper marks the event via
+# mod_betterf3c::mark_copy_suppressed. See PORT.md B10.
+[[native.mixin]]
+id = "suppress_debug_copy"
+target = "horizon_client::game::debug_keys::Game<'_>::run_debug_action"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/suppress_debug_copy.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "action", ty = "DebugAction", value = "action" },
+]
+
+# The original mod resets the debug-crash timer on every copy, so holding the combo
+# never crashes. Horizon exposes no reset, so crash notices are suppressed while the
+# debug modifier is held with the crash timer running. See PORT.md B13.
+[[native.mixin]]
+id = "suppress_debug_crash"
+target = "horizon_client::game::debug_keys::Game<'_>::tick_debug_keys"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/suppress_debug_crash.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]

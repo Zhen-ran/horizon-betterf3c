@@ -1,0 +1,15 @@
+Better F3 C is a port of Better F3 C 26.3 to Horizon.
+
+Original authors: thegrateminecra
+Original project: https://github.com/thegrateminecra-source-codes/better-f3-c (Modrinth: https://modrinth.com/mod/better-f3-c)
+Original licence: MIT, reproduced in LICENSE
+
+Taken from the original: behaviour (the four copy formats and the `config/betterf3c.json`
+`copyMode` names, from the mod's public Modrinth page and README) and `icon.png` (copied
+from the original jar's `assets/betterf3c/icon.png`, packaged at the mod root). No code was
+copied: the first version was written clean-room, and later fixes were written independently
+in Rust after decompiling the jar at the port author's request solely to learn which methods
+and behaviours it uses.
+
+The original authors did not make this port and do not support it. Report its problems at
+this port's repository.
