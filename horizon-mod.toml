@@ -1,6 +1,6 @@
 id = "betterf3c"
 name = "Better F3 C"
-version = "26.3.0"
+version = "26.3.1"
 description = "Replaces the vanilla F3+C copy with a configurable coordinate string: Basic, Advanced, a /tp command, or the full /execute form."
 authors = ["zhenran"]
 license = "MIT"
@@ -16,7 +16,7 @@ internals = [{ path = "horizon_client::game::debug_keys::Game<'_>::run_debug_act
 # Native (not wasm) because the clipboard host methods are cfg(not(wasm32)) in the pinned SDK.
 [native]
 game = "26.4.1"
-horizon = "66610a21ef0f07dd79a9c333f58d96a10c3b4186"
+horizon = "b7fad5b4222906033b3a3621924169e9256b1eee"
 mixins = "4b21053b491513f3991272cca1898e39889de06c"
 
 # Suppress vanilla's own debug-copy actions (chat line + clipboard) when this mod will
@@ -24,7 +24,7 @@ mixins = "4b21053b491513f3991272cca1898e39889de06c"
 # mod_betterf3c::mark_copy_suppressed. See PORT.md B10.
 [[native.mixin]]
 id = "suppress_debug_copy"
-target = "horizon_client::game::debug_keys::Game<'_>::run_debug_action"
+target = "horizon_client::game::debug_keys::Game::run_debug_action"
 kind = "HEAD"
 cancellable = true
 helper = "src/mixins/suppress_debug_copy.rs"
@@ -38,7 +38,7 @@ bindings = [
 # debug modifier is held with the crash timer running. See PORT.md B13.
 [[native.mixin]]
 id = "suppress_debug_crash"
-target = "horizon_client::game::debug_keys::Game<'_>::tick_debug_keys"
+target = "horizon_client::game::debug_keys::Game::tick_debug_keys"
 kind = "HEAD"
 cancellable = true
 helper = "src/mixins/suppress_debug_crash.rs"
