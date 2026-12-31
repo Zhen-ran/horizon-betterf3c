@@ -1,6 +1,17 @@
 name: Build
 
-# Manual trigger, plus a daily check for a new reviewed Horizon pin.
+# Manual trigger, instant external trigger, and an hourly poll.
+#
+# Actions in this repo cannot subscribe to releases in another repo directly, so
+# "the second Horizon releases" is: something POSTs a repository_dispatch here
+# (see below), or the hourly schedule notices on its next run. Both paths resolve
+# the newest horizon-rust/horizon release through the GitHub API and only rebuild
+# (and release) when its commit differs from the pin in horizon-mod.toml.
+#
+# Instant trigger (needs a token with access to this repo):
+#   gh api repos/Zhen-ran/horizon-betterf3c/dispatches -f event_type=horizon-release
+# Optionally pass the new commit:  -f client_payload[sha]=<40-char commit>
+#
 # A native mod here is a SOURCE .hmod: the launcher builds it locally against the
 # exact pinned SDK, so CI verifies the package on each OS and publishes the source
 # .hmod to Releases. It does not produce per-OS DLLs (direct builds cannot compile
@@ -10,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       horizon_ref:
-        description: "Horizon build to build against (blank = new reviewed pin if publish, else the manifest pin)"
+        description: "Horizon build to build against (blank = manifest pin)"
         required: false
         type: string
         default: ""
@@ -19,16 +30,17 @@ on:
         required: true
         type: boolean
         default: false
+  repository_dispatch:
+    types: [horizon-release]
   schedule:
-    # Daily 06:17 UTC: look for a new reviewed Horizon pin; rebuild + release if moved.
-    - cron: "17 6 * * *"
+    # Hourly at :17 — GitHub may delay scheduled runs under load.
+    - cron: "17 * * * *"
 
 permissions:
   contents: write
 
 jobs:
   check-pin:
-    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     outputs:
       moved: ${{ steps.pin.outputs.moved }}
@@ -37,12 +49,20 @@ jobs:
       - uses: actions/checkout@v4
       - id: pin
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          PAYLOAD_SHA: ${{ github.event.client_payload.sha }}
         run: |
-          reviewed="$(curl -fsSL https://raw.githubusercontent.com/horizon-rust/horizon-mods/main/.github/horizon-rev | tr -d '[:space:]')"
+          set -euo pipefail
           current="$(grep -oE 'horizon = "[0-9a-f]{40}"' horizon-mod.toml | grep -oE '[0-9a-f]{40}')"
-          echo "reviewed=$reviewed current=$current"
-          echo "rev=$reviewed" >> "$GITHUB_OUTPUT"
-          if [ "$reviewed" != "$current" ]; then echo "moved=true" >> "$GITHUB_OUTPUT"; else echo "moved=false" >> "$GITHUB_OUTPUT"; fi
+          rev="$PAYLOAD_SHA"
+          if [ -z "$rev" ]; then
+            rev="$(gh api repos/horizon-rust/horizon/releases/latest --jq .target_commitish)"
+          fi
+          echo "event=$EVENT_NAME target=$rev current=$current"
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+          if [ "$rev" != "$current" ]; then echo "moved=true" >> "$GITHUB_OUTPUT"; else echo "moved=false" >> "$GITHUB_OUTPUT"; fi
 
   build:
     needs: check-pin
@@ -58,15 +78,18 @@ jobs:
       - name: Resolve Horizon pin
         id: resolve
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_REF: ${{ inputs.horizon_ref }}
+          CHECKPIN_REV: ${{ needs.check-pin.outputs.rev }}
         run: |
           set -euo pipefail
-          ref="${{ inputs.horizon_ref }}"
-          if [ -z "$ref" ]; then
-            if [ "${{ needs.check-pin.outputs.rev }}" != "" ]; then
-              ref="${{ needs.check-pin.outputs.rev }}"
-            else
-              ref="$(grep -oE 'horizon = "[0-9a-f]{40}"' horizon-mod.toml | grep -oE '[0-9a-f]{40}')"
-            fi
+          if [ -n "$INPUT_REF" ]; then
+            ref="$INPUT_REF"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            ref="$(grep -oE 'horizon = "[0-9a-f]{40}"' horizon-mod.toml | grep -oE '[0-9a-f]{40}')"
+          else
+            ref="$CHECKPIN_REV"
           fi
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           current="$(grep -oE 'horizon = "[0-9a-f]{40}"' horizon-mod.toml | grep -oE '[0-9a-f]{40}')"
@@ -116,7 +139,7 @@ jobs:
 
   release:
     needs: build
-    if: github.event_name == 'schedule' || inputs.publish
+    if: github.event_name == 'schedule' || github.event_name == 'repository_dispatch' || inputs.publish
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -140,5 +163,6 @@ jobs:
           else
             gh release create "$tag" dist/betterf3c.hmod \
               --title "Better F3 C for Horizon $tag" \
+              --target "$GITHUB_SHA" \
               --notes "Source .hmod built by CI against Horizon $rev (Minecraft 26.4.1). SHA-256: $sha. Install via the launcher's native build (see REGISTRATION.md). Tested: cargo test, clippy, cargo horizon-mod check on this package."
           fi
