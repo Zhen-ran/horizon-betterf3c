@@ -1,6 +1,6 @@
 [package]
 name = "mod-betterf3c"
-version = "26.3.1"
+version = "26.3.2"
 edition = "2024"
 description = "Better F3 C ported to Horizon: F3+C copies a configurable coordinate string."
 

@@ -1,6 +1,6 @@
 id = "betterf3c"
 name = "Better F3 C"
-version = "26.3.1"
+version = "26.3.2"
 description = "Replaces the vanilla F3+C copy with a configurable coordinate string: Basic, Advanced, a /tp command, or the full /execute form."
 authors = ["zhenran"]
 license = "MIT"
@@ -16,7 +16,7 @@ internals = [{ path = "horizon_client::game::debug_keys::Game<'_>::run_debug_act
 # Native (not wasm) because the clipboard host methods are cfg(not(wasm32)) in the pinned SDK.
 [native]
 game = "26.4.1"
-horizon = "b7fad5b4222906033b3a3621924169e9256b1eee"
+horizon = "0632bb989214233e82dcd837950a521c15d97d02"
 mixins = "4b21053b491513f3991272cca1898e39889de06c"
 
 # Suppress vanilla's own debug-copy actions (chat line + clipboard) when this mod will
